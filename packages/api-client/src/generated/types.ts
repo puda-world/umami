@@ -1874,6 +1874,63 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/websites/{websiteId}/events/aggregate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Aggregate website events
+     * @description Group by typed properties, compute multiple exact metrics, filter, globally sort and page. Time ranges are end-exclusive. Counts and decimals are returned as strings. Requires ENABLE_AGGREGATE_API=1; share tokens are not accepted.
+     */
+    post: operations['queryEventAggregate'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/websites/{websiteId}/events/aggregate/capabilities': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get aggregate fields, metrics and limits */
+    get: operations['getEventAggregateCapabilities'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/websites/{websiteId}/events/aggregate/estimate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Assess an aggregate query without executing it
+     * @description Uses the same query contract as execution. Static analysis or bounded database EXPLAIN produces advisory estimates; unavailable values remain null. Never runs EXPLAIN ANALYZE.
+     */
+    post: operations['estimateEventAggregate'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/websites/{websiteId}/events/series': {
     parameters: {
       query?: never;
@@ -3033,6 +3090,405 @@ export interface components {
       shareId?: string | null;
       /** @description ID of the associated team. */
       teamId?: string | null;
+    };
+    EventAggregateAssessment: {
+      assessmentId: string;
+      complexity: {
+        /** @enum {string} */
+        confidence: 'low' | 'unknown';
+        /** @enum {string} */
+        level: 'low' | 'medium' | 'high' | 'unknown';
+      };
+      decision: {
+        blockers: string[];
+        /** @enum {string} */
+        status: 'allowed' | 'warning' | 'blocked' | 'unknown';
+        warnings: string[];
+      };
+      estimates: {
+        candidateEvents: {
+          /** @constant */
+          confidence: 'low';
+          /** @constant */
+          source: 'planner';
+          value: string;
+        } | null;
+        durationMs: null;
+        groupsBeforeHaving: {
+          /** @constant */
+          confidence: 'low';
+          /** @constant */
+          source: 'planner';
+          value: string;
+        } | null;
+        memoryBytes: null;
+        readRows: {
+          /** @constant */
+          confidence: 'low';
+          /** @constant */
+          source: 'planner';
+          value: string;
+        } | null;
+        /** @enum {string} */
+        status: 'available' | 'partial' | 'unavailable' | 'notRequested';
+      };
+      evaluatedAt: string;
+      /** @description Date and time the credential expires. */
+      expiresAt: string;
+      /** @enum {string} */
+      mode: 'static' | 'plan';
+      modelVersion: string;
+      policyVersion: string;
+      queryHash: string;
+      structure: {
+        exactDistinctMetrics: number;
+        filterDepth: number;
+        filterNodes: number;
+        groupDimensions: number;
+        includesGroupCount: boolean;
+        listValues: number;
+        metrics: number;
+        negations: number;
+        orBranches: number;
+        /** @description Names of the custom properties. */
+        propertyKeys: number;
+        requiresMetricSort: boolean;
+        requiresSessionJoin: boolean;
+        textSearchFilters: number;
+      };
+      suggestions: {
+        changesResult: boolean;
+        code: string;
+        path: string;
+      }[];
+      /** @constant */
+      version: 1;
+    };
+    EventAggregateCapabilities: {
+      /** @enum {string} */
+      backend: 'postgresql' | 'clickhouse';
+      /** @constant */
+      consistency: 'live';
+      enabled: boolean;
+      estimateModes: string[];
+      fields: {
+        distinctOnly: boolean;
+        filterable: boolean;
+        groupable: boolean;
+        /** @description Display name of the resource. */
+        name: string;
+        type: string;
+      }[];
+      limits: {
+        [key: string]: number | string;
+      };
+      metrics: string[];
+      modelVersion: string;
+      propertyTypes: string[];
+      /** @enum {string} */
+      storageTimestampPrecision: 'second' | 'microsecond';
+      timeUnits: string[];
+      /** @constant */
+      version: 1;
+    };
+    EventAggregateFilter:
+      | {
+          field:
+            | {
+                /** @constant */
+                kind: 'builtin';
+                /**
+                 * @description Display name of the resource.
+                 * @enum {string}
+                 */
+                name:
+                  | 'eventName'
+                  | 'eventType'
+                  | 'hostname'
+                  | 'urlPath'
+                  | 'urlQuery'
+                  | 'pageTitle'
+                  | 'referrerDomain'
+                  | 'tag'
+                  | 'utmSource'
+                  | 'utmMedium'
+                  | 'utmCampaign'
+                  | 'utmContent'
+                  | 'utmTerm'
+                  | 'country'
+                  | 'region'
+                  | 'city'
+                  | 'browser'
+                  | 'os'
+                  | 'device'
+                  | 'language'
+                  | 'timestamp'
+                  | 'eventId'
+                  | 'sessionId'
+                  | 'visitId';
+              }
+            | {
+                key: string;
+                /** @constant */
+                kind: 'property';
+                /** @enum {string} */
+                type: 'string' | 'number' | 'boolean' | 'date';
+              };
+          /** @enum {string} */
+          op: 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte';
+          value: string | boolean;
+        }
+      | {
+          field:
+            | {
+                /** @constant */
+                kind: 'builtin';
+                /**
+                 * @description Display name of the resource.
+                 * @enum {string}
+                 */
+                name:
+                  | 'eventName'
+                  | 'eventType'
+                  | 'hostname'
+                  | 'urlPath'
+                  | 'urlQuery'
+                  | 'pageTitle'
+                  | 'referrerDomain'
+                  | 'tag'
+                  | 'utmSource'
+                  | 'utmMedium'
+                  | 'utmCampaign'
+                  | 'utmContent'
+                  | 'utmTerm'
+                  | 'country'
+                  | 'region'
+                  | 'city'
+                  | 'browser'
+                  | 'os'
+                  | 'device'
+                  | 'language'
+                  | 'timestamp'
+                  | 'eventId'
+                  | 'sessionId'
+                  | 'visitId';
+              }
+            | {
+                key: string;
+                /** @constant */
+                kind: 'property';
+                /** @enum {string} */
+                type: 'string' | 'number' | 'boolean' | 'date';
+              };
+          /** @enum {string} */
+          op: 'in' | 'notIn';
+          values: (string | boolean)[];
+        }
+      | {
+          field:
+            | {
+                /** @constant */
+                kind: 'builtin';
+                /**
+                 * @description Display name of the resource.
+                 * @enum {string}
+                 */
+                name:
+                  | 'eventName'
+                  | 'eventType'
+                  | 'hostname'
+                  | 'urlPath'
+                  | 'urlQuery'
+                  | 'pageTitle'
+                  | 'referrerDomain'
+                  | 'tag'
+                  | 'utmSource'
+                  | 'utmMedium'
+                  | 'utmCampaign'
+                  | 'utmContent'
+                  | 'utmTerm'
+                  | 'country'
+                  | 'region'
+                  | 'city'
+                  | 'browser'
+                  | 'os'
+                  | 'device'
+                  | 'language'
+                  | 'timestamp'
+                  | 'eventId'
+                  | 'sessionId'
+                  | 'visitId';
+              }
+            | {
+                key: string;
+                /** @constant */
+                kind: 'property';
+                /** @enum {string} */
+                type: 'string' | 'number' | 'boolean' | 'date';
+              };
+          /** @enum {string} */
+          op: 'contains' | 'startsWith' | 'endsWith';
+          value: string;
+        }
+      | {
+          field:
+            | {
+                /** @constant */
+                kind: 'builtin';
+                /**
+                 * @description Display name of the resource.
+                 * @enum {string}
+                 */
+                name:
+                  | 'eventName'
+                  | 'eventType'
+                  | 'hostname'
+                  | 'urlPath'
+                  | 'urlQuery'
+                  | 'pageTitle'
+                  | 'referrerDomain'
+                  | 'tag'
+                  | 'utmSource'
+                  | 'utmMedium'
+                  | 'utmCampaign'
+                  | 'utmContent'
+                  | 'utmTerm'
+                  | 'country'
+                  | 'region'
+                  | 'city'
+                  | 'browser'
+                  | 'os'
+                  | 'device'
+                  | 'language'
+                  | 'timestamp'
+                  | 'eventId'
+                  | 'sessionId'
+                  | 'visitId';
+              }
+            | {
+                key: string;
+                /** @constant */
+                kind: 'property';
+                /** @enum {string} */
+                type: 'string' | 'number' | 'boolean' | 'date';
+              };
+          /** @enum {string} */
+          op: 'exists' | 'missing' | 'isValid';
+        }
+      | {
+          all: components['schemas']['EventAggregateFilter'][];
+        }
+      | {
+          any: components['schemas']['EventAggregateFilter'][];
+        }
+      | {
+          not: components['schemas']['EventAggregateFilter'];
+        };
+    EventAggregateHaving:
+      | {
+          metric: string;
+          /** @enum {string} */
+          op: 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte';
+          value: string | boolean;
+        }
+      | {
+          metric: string;
+          /** @enum {string} */
+          op: 'in' | 'notIn';
+          values: (string | boolean)[];
+        }
+      | {
+          metric: string;
+          /** @enum {string} */
+          op: 'contains' | 'startsWith' | 'endsWith';
+          value: string;
+        }
+      | {
+          metric: string;
+          /** @enum {string} */
+          op: 'exists' | 'missing' | 'isValid';
+        }
+      | {
+          all: components['schemas']['EventAggregateHaving'][];
+        }
+      | {
+          any: components['schemas']['EventAggregateHaving'][];
+        }
+      | {
+          not: components['schemas']['EventAggregateHaving'];
+        };
+    EventAggregateResult: {
+      columns: {
+        /** @constant */
+        encoding?: 'string';
+        /** @description Unique identifier of the resource. */
+        id: string;
+        nullable: boolean;
+        /**
+         * @description Permission role assigned to the user.
+         * @enum {string}
+         */
+        role: 'dimension' | 'metric';
+        scale?: number;
+        /** @enum {string} */
+        type: 'string' | 'number' | 'boolean' | 'date' | 'integer' | 'decimal';
+      }[];
+      meta: {
+        /** @constant */
+        consistency: 'live';
+        /** @constant */
+        countDistinctMode: 'exact';
+        effectiveOrderBy: {
+          /**
+           * @default asc
+           * @enum {string}
+           */
+          direction: 'asc' | 'desc';
+          field: string;
+          /**
+           * @default last
+           * @enum {string}
+           */
+          nulls: 'first' | 'last';
+        }[];
+        effectiveRange: {
+          /** @description End of the date range as a Unix timestamp in milliseconds. */
+          endAt: number;
+          /** @description Start of the date range as a Unix timestamp in milliseconds. */
+          startAt: number;
+        };
+        execution: {
+          durationMs: number;
+          returnedGroups: number;
+        };
+        generatedAt: string;
+        queryId: string;
+        requestedRange: {
+          /** @description End of the date range as a Unix timestamp in milliseconds. */
+          endAt: number;
+          /** @description Start of the date range as a Unix timestamp in milliseconds. */
+          startAt: number;
+        };
+        /** @description IANA time zone used to interpret dates and group results, for example America/New_York. */
+        timezone: string;
+        /** @constant */
+        truncated: false;
+      };
+      /** @description Page number, starting at 1. */
+      page: {
+        hasMore: boolean;
+        includeTotal: boolean;
+        /** @description Maximum number of rows to return. */
+        limit: number;
+        /** @description Number of rows to skip before returning results. */
+        offset: number;
+        totalGroups?: string;
+      };
+      rows: {
+        [key: string]: string | boolean | null;
+      }[];
+      /** @constant */
+      version: 1;
     };
     LoginRequest: {
       /** @description Umami password. */
@@ -16260,6 +16716,699 @@ export interface operations {
            *       }
            *     }
            */
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  queryEventAggregate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ID of the website. */
+        websiteId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /**
+           * @default {
+           *       "type": "custom"
+           *     }
+           */
+          events?: {
+            names?: string[];
+            /**
+             * @default custom
+             * @enum {string}
+             */
+            type?: 'custom' | 'pageview' | 'all';
+          };
+          /** @default [] */
+          groupBy?: {
+            field:
+              | {
+                  /** @constant */
+                  kind: 'builtin';
+                  /**
+                   * @description Display name of the resource.
+                   * @enum {string}
+                   */
+                  name:
+                    | 'eventName'
+                    | 'eventType'
+                    | 'hostname'
+                    | 'urlPath'
+                    | 'urlQuery'
+                    | 'pageTitle'
+                    | 'referrerDomain'
+                    | 'tag'
+                    | 'utmSource'
+                    | 'utmMedium'
+                    | 'utmCampaign'
+                    | 'utmContent'
+                    | 'utmTerm'
+                    | 'country'
+                    | 'region'
+                    | 'city'
+                    | 'browser'
+                    | 'os'
+                    | 'device'
+                    | 'language'
+                    | 'timestamp'
+                    | 'eventId'
+                    | 'sessionId'
+                    | 'visitId';
+                }
+              | {
+                  key: string;
+                  /** @constant */
+                  kind: 'property';
+                  /** @enum {string} */
+                  type: 'string' | 'number' | 'boolean' | 'date';
+                };
+            /** @description Unique identifier of the resource. */
+            id: string;
+            /**
+             * @default include
+             * @enum {string}
+             */
+            missing?: 'include' | 'exclude';
+            /**
+             * @description Time interval used to group results: minute, hour, day, month, or year.
+             * @enum {string}
+             */
+            unit?: 'hour' | 'day' | 'week' | 'month';
+          }[];
+          having?: components['schemas']['EventAggregateHaving'];
+          metrics: {
+            field?:
+              | {
+                  /** @constant */
+                  kind: 'builtin';
+                  /**
+                   * @description Display name of the resource.
+                   * @enum {string}
+                   */
+                  name:
+                    | 'eventName'
+                    | 'eventType'
+                    | 'hostname'
+                    | 'urlPath'
+                    | 'urlQuery'
+                    | 'pageTitle'
+                    | 'referrerDomain'
+                    | 'tag'
+                    | 'utmSource'
+                    | 'utmMedium'
+                    | 'utmCampaign'
+                    | 'utmContent'
+                    | 'utmTerm'
+                    | 'country'
+                    | 'region'
+                    | 'city'
+                    | 'browser'
+                    | 'os'
+                    | 'device'
+                    | 'language'
+                    | 'timestamp'
+                    | 'eventId'
+                    | 'sessionId'
+                    | 'visitId';
+                }
+              | {
+                  key: string;
+                  /** @constant */
+                  kind: 'property';
+                  /** @enum {string} */
+                  type: 'string' | 'number' | 'boolean' | 'date';
+                };
+            filter?: components['schemas']['EventAggregateFilter'];
+            /** @description Unique identifier of the resource. */
+            id: string;
+            /** @enum {string} */
+            op: 'count' | 'countDistinct' | 'sum' | 'avg' | 'min' | 'max';
+          }[];
+          /**
+           * @description Field to sort the results by.
+           * @default []
+           */
+          orderBy?: {
+            /**
+             * @default asc
+             * @enum {string}
+             */
+            direction?: 'asc' | 'desc';
+            field: string;
+            /**
+             * @default last
+             * @enum {string}
+             */
+            nulls?: 'first' | 'last';
+          }[];
+          /**
+           * @description Page number, starting at 1.
+           * @default {
+           *       "includeTotal": false,
+           *       "limit": 20,
+           *       "offset": 0
+           *     }
+           */
+          page?: {
+            /** @default false */
+            includeTotal?: boolean;
+            /**
+             * @description Maximum number of rows to return.
+             * @default 20
+             */
+            limit?: number;
+            /**
+             * @description Number of rows to skip before returning results.
+             * @default 0
+             */
+            offset?: number;
+          };
+          range: {
+            /** @description End of the date range as a Unix timestamp in milliseconds. */
+            endAt: number;
+            /** @description Start of the date range as a Unix timestamp in milliseconds. */
+            startAt: number;
+          };
+          /**
+           * @description IANA time zone used to interpret dates and group results, for example America/New_York.
+           * @default UTC
+           */
+          timezone?: string;
+          /** @constant */
+          version: 1;
+          where?: components['schemas']['EventAggregateFilter'];
+        };
+      };
+    };
+    responses: {
+      /** @description Successful response. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EventAggregateResult'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      499: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      504: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  getEventAggregateCapabilities: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ID of the website. */
+        websiteId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful response. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EventAggregateCapabilities'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      499: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      504: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+    };
+  };
+  estimateEventAggregate: {
+    parameters: {
+      query?: {
+        mode?: 'static' | 'plan';
+      };
+      header?: never;
+      path: {
+        /** @description ID of the website. */
+        websiteId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /**
+           * @default {
+           *       "type": "custom"
+           *     }
+           */
+          events?: {
+            names?: string[];
+            /**
+             * @default custom
+             * @enum {string}
+             */
+            type?: 'custom' | 'pageview' | 'all';
+          };
+          /** @default [] */
+          groupBy?: {
+            field:
+              | {
+                  /** @constant */
+                  kind: 'builtin';
+                  /**
+                   * @description Display name of the resource.
+                   * @enum {string}
+                   */
+                  name:
+                    | 'eventName'
+                    | 'eventType'
+                    | 'hostname'
+                    | 'urlPath'
+                    | 'urlQuery'
+                    | 'pageTitle'
+                    | 'referrerDomain'
+                    | 'tag'
+                    | 'utmSource'
+                    | 'utmMedium'
+                    | 'utmCampaign'
+                    | 'utmContent'
+                    | 'utmTerm'
+                    | 'country'
+                    | 'region'
+                    | 'city'
+                    | 'browser'
+                    | 'os'
+                    | 'device'
+                    | 'language'
+                    | 'timestamp'
+                    | 'eventId'
+                    | 'sessionId'
+                    | 'visitId';
+                }
+              | {
+                  key: string;
+                  /** @constant */
+                  kind: 'property';
+                  /** @enum {string} */
+                  type: 'string' | 'number' | 'boolean' | 'date';
+                };
+            /** @description Unique identifier of the resource. */
+            id: string;
+            /**
+             * @default include
+             * @enum {string}
+             */
+            missing?: 'include' | 'exclude';
+            /**
+             * @description Time interval used to group results: minute, hour, day, month, or year.
+             * @enum {string}
+             */
+            unit?: 'hour' | 'day' | 'week' | 'month';
+          }[];
+          having?: components['schemas']['EventAggregateHaving'];
+          metrics: {
+            field?:
+              | {
+                  /** @constant */
+                  kind: 'builtin';
+                  /**
+                   * @description Display name of the resource.
+                   * @enum {string}
+                   */
+                  name:
+                    | 'eventName'
+                    | 'eventType'
+                    | 'hostname'
+                    | 'urlPath'
+                    | 'urlQuery'
+                    | 'pageTitle'
+                    | 'referrerDomain'
+                    | 'tag'
+                    | 'utmSource'
+                    | 'utmMedium'
+                    | 'utmCampaign'
+                    | 'utmContent'
+                    | 'utmTerm'
+                    | 'country'
+                    | 'region'
+                    | 'city'
+                    | 'browser'
+                    | 'os'
+                    | 'device'
+                    | 'language'
+                    | 'timestamp'
+                    | 'eventId'
+                    | 'sessionId'
+                    | 'visitId';
+                }
+              | {
+                  key: string;
+                  /** @constant */
+                  kind: 'property';
+                  /** @enum {string} */
+                  type: 'string' | 'number' | 'boolean' | 'date';
+                };
+            filter?: components['schemas']['EventAggregateFilter'];
+            /** @description Unique identifier of the resource. */
+            id: string;
+            /** @enum {string} */
+            op: 'count' | 'countDistinct' | 'sum' | 'avg' | 'min' | 'max';
+          }[];
+          /**
+           * @description Field to sort the results by.
+           * @default []
+           */
+          orderBy?: {
+            /**
+             * @default asc
+             * @enum {string}
+             */
+            direction?: 'asc' | 'desc';
+            field: string;
+            /**
+             * @default last
+             * @enum {string}
+             */
+            nulls?: 'first' | 'last';
+          }[];
+          /**
+           * @description Page number, starting at 1.
+           * @default {
+           *       "includeTotal": false,
+           *       "limit": 20,
+           *       "offset": 0
+           *     }
+           */
+          page?: {
+            /** @default false */
+            includeTotal?: boolean;
+            /**
+             * @description Maximum number of rows to return.
+             * @default 20
+             */
+            limit?: number;
+            /**
+             * @description Number of rows to skip before returning results.
+             * @default 0
+             */
+            offset?: number;
+          };
+          range: {
+            /** @description End of the date range as a Unix timestamp in milliseconds. */
+            endAt: number;
+            /** @description Start of the date range as a Unix timestamp in milliseconds. */
+            startAt: number;
+          };
+          /**
+           * @description IANA time zone used to interpret dates and group results, for example America/New_York.
+           * @default UTC
+           */
+          timezone?: string;
+          /** @constant */
+          version: 1;
+          where?: components['schemas']['EventAggregateFilter'];
+        };
+      };
+    };
+    responses: {
+      /** @description Successful response. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EventAggregateAssessment'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      499: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiError'];
+        };
+      };
+      /** @description Validation, access or resource error. */
+      504: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
           'application/json': components['schemas']['ApiError'];
         };
       };

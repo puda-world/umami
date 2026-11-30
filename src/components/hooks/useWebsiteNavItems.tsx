@@ -53,6 +53,16 @@ export function useWebsiteNavItems(websiteId: string) {
           icon: <Lightning />,
           path: renderPath('/events'),
         },
+        ...(config?.aggregateQueriesEnabled
+          ? [
+              {
+                id: 'query',
+                label: t('aggregateQuery.title'),
+                icon: <Sheet />,
+                path: renderPath('/query'),
+              },
+            ]
+          : []),
         {
           id: 'sessions',
           label: t(labels.sessions),

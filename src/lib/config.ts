@@ -1,6 +1,7 @@
 import { isRelationalOnly } from '@/lib/db';
 
 export type Config = {
+  aggregateQueriesEnabled?: boolean;
   cloudMode: boolean;
   faviconUrl?: string;
   linksUrl?: string;
@@ -18,6 +19,7 @@ export type Config = {
  */
 export function getConfig(): Config {
   return {
+    aggregateQueriesEnabled: process.env.ENABLE_AGGREGATE_API === '1',
     cloudMode: !!process.env.CLOUD_MODE,
     faviconUrl: process.env.FAVICON_URL,
     linksUrl: process.env.LINKS_URL,

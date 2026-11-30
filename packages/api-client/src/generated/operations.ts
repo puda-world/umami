@@ -306,6 +306,14 @@ export const operations = {
     queryParams: [],
     hasBody: true,
   },
+  estimateEventAggregate: {
+    operationId: 'estimateEventAggregate',
+    method: 'post',
+    path: '/api/websites/{websiteId}/events/aggregate/estimate',
+    pathParams: ['websiteId'],
+    queryParams: ['mode'],
+    hasBody: true,
+  },
   exportWebsite: {
     operationId: 'exportWebsite',
     method: 'get',
@@ -376,6 +384,14 @@ export const operations = {
       'pageSize',
       'maxResults',
     ],
+    hasBody: false,
+  },
+  getEventAggregateCapabilities: {
+    operationId: 'getEventAggregateCapabilities',
+    method: 'get',
+    path: '/api/websites/{websiteId}/events/aggregate/capabilities',
+    pathParams: ['websiteId'],
+    queryParams: [],
     hasBody: false,
   },
   getEventData: {
@@ -3090,6 +3106,14 @@ export const operations = {
     queryParams: [],
     hasBody: false,
   },
+  queryEventAggregate: {
+    operationId: 'queryEventAggregate',
+    method: 'post',
+    path: '/api/websites/{websiteId}/events/aggregate',
+    pathParams: ['websiteId'],
+    queryParams: [],
+    hasBody: true,
+  },
   record: {
     operationId: 'record',
     method: 'post',
@@ -3741,6 +3765,18 @@ export abstract class GeneratedUmamiClient {
   }
 
   /**
+   * Assess an aggregate query without executing it
+   * Uses the same query contract as execution. Static analysis or bounded database EXPLAIN produces advisory estimates; unavailable values remain null. Never runs EXPLAIN ANALYZE.
+   * `POST /api/websites/{websiteId}/events/aggregate/estimate`
+   */
+  estimateEventAggregate(
+    input: OperationInput<'estimateEventAggregate'>,
+    options?: RequestOptions,
+  ): Promise<OperationOutput<'estimateEventAggregate'>> {
+    return this.execute('estimateEventAggregate', input, options);
+  }
+
+  /**
    * Export website analytics
    * Returns a base64-encoded ZIP archive containing CSV exports of events, pages, referrers, browsers, operating systems, devices, and countries.
    * `GET /api/websites/{websiteId}/export`
@@ -3786,6 +3822,17 @@ export abstract class GeneratedUmamiClient {
     options?: RequestOptions,
   ): Promise<OperationOutput<'getBoardShares'>> {
     return this.execute('getBoardShares', input, options);
+  }
+
+  /**
+   * Get aggregate fields, metrics and limits
+   * `GET /api/websites/{websiteId}/events/aggregate/capabilities`
+   */
+  getEventAggregateCapabilities(
+    input: OperationInput<'getEventAggregateCapabilities'>,
+    options?: RequestOptions,
+  ): Promise<OperationOutput<'getEventAggregateCapabilities'>> {
+    return this.execute('getEventAggregateCapabilities', input, options);
   }
 
   /**
@@ -5130,6 +5177,18 @@ export abstract class GeneratedUmamiClient {
     options?: RequestOptions,
   ): Promise<OperationOutput<'logout'>> {
     return this.execute('logout', input, options);
+  }
+
+  /**
+   * Aggregate website events
+   * Group by typed properties, compute multiple exact metrics, filter, globally sort and page. Time ranges are end-exclusive. Counts and decimals are returned as strings. Requires ENABLE_AGGREGATE_API=1; share tokens are not accepted.
+   * `POST /api/websites/{websiteId}/events/aggregate`
+   */
+  queryEventAggregate(
+    input: OperationInput<'queryEventAggregate'>,
+    options?: RequestOptions,
+  ): Promise<OperationOutput<'queryEventAggregate'>> {
+    return this.execute('queryEventAggregate', input, options);
   }
 
   /**

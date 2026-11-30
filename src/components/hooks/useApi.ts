@@ -8,9 +8,11 @@ import { useApp } from '@/store/app';
 
 async function handleResponse(res: FetchResponse): Promise<any> {
   if (!res.ok) {
-    const { message, code, status } = res?.data?.error || {};
+    const { message, code, status, details, queryId } = res?.data?.error || {};
 
-    return Promise.reject(Object.assign(new Error(message), { code, status }));
+    return Promise.reject(
+      Object.assign(new Error(message), { code, status: status || res.status, details, queryId }),
+    );
   }
   return Promise.resolve(res.data);
 }
@@ -40,8 +42,13 @@ export function useApi() {
     ),
 
     post: useCallback(
-      async (url: string, params: object = {}, headers: object = {}) => {
-        return httpPost(getUrl(url), params, getHeaders(headers)).then(handleResponse);
+      async (
+        url: string,
+        params: object = {},
+        headers: object = {},
+        options: { signal?: AbortSignal } = {},
+      ) => {
+        return httpPost(getUrl(url), params, getHeaders(headers), options).then(handleResponse);
       },
       [httpPost],
     ),

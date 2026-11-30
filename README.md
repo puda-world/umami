@@ -110,6 +110,12 @@ docker compose up --force-recreate -d
 
 ---
 
+## Aggregate Query Builder (this fork)
+
+This fork includes a generic event aggregation API, non-executing complexity assessment, and a visual/JSON Query Builder in the website navigation. It supports PostgreSQL and ClickHouse, typed property grouping, multiple exact metrics, filters, global sorting and pagination. Enable it with the runtime environment variable `ENABLE_AGGREGATE_API=1`.
+
+See [aggregate query documentation](docs/aggregate-query.md) for the protocol, deployment limits, panel usage and isolated database/browser tests. Existing analytics endpoints are unchanged.
+
 ## 🛟 Support
 
 <p align="center">

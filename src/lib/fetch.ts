@@ -20,6 +20,7 @@ export async function request(
   url: string,
   body?: string,
   headers: object = {},
+  options: { signal?: AbortSignal } = {},
 ): Promise<FetchResponse> {
   return fetch(url, {
     method,
@@ -30,6 +31,7 @@ export async function request(
       ...headers,
     },
     body,
+    signal: options.signal,
   }).then(async res => {
     const data = await res.json();
 
@@ -49,8 +51,13 @@ export async function httpDelete(path: string, params: object = {}, headers: obj
   return request('DELETE', buildPath(path, params), undefined, headers);
 }
 
-export async function httpPost(path: string, params: object = {}, headers: object = {}) {
-  return request('POST', path, JSON.stringify(params), headers);
+export async function httpPost(
+  path: string,
+  params: object = {},
+  headers: object = {},
+  options: { signal?: AbortSignal } = {},
+) {
+  return request('POST', path, JSON.stringify(params), headers, options);
 }
 
 export async function httpPut(path: string, params: object = {}, headers: object = {}) {
