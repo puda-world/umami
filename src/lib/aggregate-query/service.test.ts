@@ -66,6 +66,24 @@ test('share-only and cross-website access cannot query or estimate', async () =>
   expect((await handleAggregate(request(), site, 'estimate')).status).toBe(403);
   expect(mocks.sql).not.toHaveBeenCalled();
 });
+test('a logged-in user cannot gain aggregate access through a share token', async () => {
+  mocks.auth.mockResolvedValue({
+    auth: { user: { id: 'other-user', role: 'user' }, shareToken: { websiteId: site } },
+  });
+  // The existing website permission helper accepts either user access or a matching share.
+  mocks.permission.mockImplementation(
+    async auth => auth.user?.id === 'user-test' || auth.shareToken?.websiteId === site,
+  );
+  for (const operation of ['execute', 'estimate', 'capabilities'] as const) {
+    const response = await handleAggregate(request(), site, operation);
+    expect(response.status).toBe(403);
+  }
+  expect(mocks.sql).not.toHaveBeenCalled();
+  mocks.auth.mockResolvedValue({
+    auth: { user: { id: 'user-test', role: 'user' }, shareToken: { websiteId: site } },
+  });
+  expect((await handleAggregate(request(), site, 'capabilities')).status).toBe(200);
+});
 test('bounds the body and AST before compiling', async () => {
   expect(
     (await handleAggregate(request({ padding: 'x'.repeat(66000) }), site, 'execute')).status,

@@ -6,7 +6,7 @@ This fork provides a versioned, business-independent aggregate API and an in-app
 
 Build and deploy this fork using the usual Umami build process. Set `ENABLE_AGGREGATE_API=1` in the **running** Umami service and restart it. The website navigation then includes **Query Builder** (`/websites/{websiteId}/query`). The API and page return 404 while disabled. The switch is read at runtime; an upstream Umami image does not contain this feature.
 
-The API accepts existing authenticated users/API keys and uses `canViewWebsite`, including existing team and 2FA restrictions. Anonymous users and share-link-only authentication cannot use it. All responses are `private, no-store`; no actual aggregate results are cached between requests.
+The API accepts existing authenticated users/API keys and uses `canViewWebsite` with only the authenticated user, including existing team and 2FA restrictions. Access is allowed to administrators, website owners and authorized team members. Anonymous users and share-link-only authentication cannot use it; adding a share token to a logged-in request cannot grant access to another user's website. This is authenticated website access, not an administrator-only or network-private endpoint. All responses are `private, no-store`; no actual aggregate results are cached between requests.
 
 | Method and path (relative to `/api/websites/{websiteId}`) | Purpose |
 | --- | --- |

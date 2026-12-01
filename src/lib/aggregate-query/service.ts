@@ -52,7 +52,8 @@ async function authorize(request: Request, websiteId: string) {
     new Request(request.url, { headers: request.headers, method: 'GET' }),
   );
   if (error) return { response: error() as Response };
-  if (!auth?.user || !(await canViewWebsite(auth, websiteId)))
+  // Aggregate access must come from the user, never from an accompanying public share token.
+  if (!auth?.user || !(await canViewWebsite({ user: auth.user }, websiteId)))
     throw new AggregateQueryError('FORBIDDEN', 'You cannot query this website.', 403);
   const website = await prisma.client.website.findUnique({ where: { id: websiteId } });
   if (!website || website.deletedAt)
