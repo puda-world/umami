@@ -112,6 +112,8 @@ docker compose up --force-recreate -d
 
 ## Aggregate Query Builder (this fork)
 
+Exact `countDistinct` supports either one field or a tuple of 2–4 fields, including event properties and native identifiers. The visual builder, query assessment, PostgreSQL and ClickHouse all share the same tuple semantics. Existing single-field queries remain compatible; see [multi-field distinct semantics](docs/aggregate-query.md#query-and-result-semantics).
+
 This fork includes a generic event aggregation API, non-executing complexity assessment, and a visual/JSON Query Builder in the website navigation. It supports PostgreSQL and ClickHouse, typed property grouping, multiple exact metrics, filters, global sorting and pagination. Enable it with the runtime environment variable `ENABLE_AGGREGATE_API=1`.
 
 All three new endpoints require an authenticated user or API key with independent access to the requested website; public share tokens never grant aggregate access. See [aggregate query documentation](docs/aggregate-query.md) for the protocol, deployment limits, panel usage and isolated database/browser tests. Existing analytics endpoints are unchanged.

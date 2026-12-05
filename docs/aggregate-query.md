@@ -58,6 +58,26 @@ Use the same JSON with `/estimate?mode=plan` to assess it. Do not send SQL or an
 
 ## Query and result semantics
 
+`countDistinct` accepts the existing single `field`, or a `fields` array of **2–4 different typed field references**. The two forms are mutually exclusive; other metric operations cannot use `fields`. This is a backwards-compatible addition to protocol version 1. Capabilities exposes `limits.distinctFields: 4` so clients can detect support before using it.
+
+For example, to count unique product/session pairs within each existing group:
+
+```json
+{
+  "id": "productSessions",
+  "op": "countDistinct",
+  "fields": [
+    { "kind": "property", "key": "product", "type": "string" },
+    { "kind": "builtin", "name": "sessionId" }
+  ],
+  "filter": { "field": { "kind": "builtin", "name": "eventName" }, "op": "eq", "value": "view" }
+}
+```
+
+Pairs are exact native typed tuples, never delimiter-concatenated strings. Repeated identical tuples count once across the selected period. Any missing or invalid typed component excludes that event from this metric on both backends. Empty custom strings remain valid values. Identifier fields may participate in tuple distinct but still cannot be grouped, filtered or returned individually. Per-metric filters, HAVING, sorting and pagination work as with scalar metrics; all referenced properties count against the existing 16-key budget.
+
+PostgreSQL uses `count(DISTINCT ROW(...))` with an explicit non-null condition for every component; ClickHouse uses `uniqExactIf(tuple(...), ...)` with the same conditions. Multi-field distinct adds no per-field or per-group HTTP/SQL queries. It can increase distinct state cardinality and key width: the estimator reports `multiFieldDistinctMetrics`, `maxDistinctFields` and `MULTI_FIELD_DISTINCT_STATE`, without inventing a memory estimate. Deploy this Umami version before clients that send `fields`; existing single-field requests need no change or data migration.
+
 - `range` is UTC epoch milliseconds, start-inclusive and end-exclusive. Boundaries must be whole seconds. Website reset/retention rules can raise the effective start; the response includes requested and effective ranges. `timezone` affects bucketing, not the underlying UTC range.
 - `events.type` is `custom` (default), `pageview`, or `all`. Event names are available for `custom` only. `groupBy: []` returns one whole-scope aggregate row, unless HAVING removes it.
 - Field references are `{kind:"builtin",name:"..."}` or `{kind:"property",key:"...",type:"string|number|boolean|date"}`. Get the built-in list from capabilities. Event/session/visit identifiers are available only to `countDistinct`, not as exposed group keys or filters. Session custom properties and arrays/objects are not supported.
@@ -100,7 +120,7 @@ Set `DEBUG=umami:aggregate` to log query ID, protocol version, operation, backen
 
 ## Query Builder
 
-The panel uses Umami's existing components, responsive layout and light/dark themes, with English and Simplified Chinese translations. Initial load fetches capabilities only. Visual and JSON modes use the same schema. Nested filters, metric filters, numeric strings and unknown/invalid JSON survive editing without silent conversion. Property keys/types are entered explicitly; no unbounded property-discovery query is issued.
+The panel uses Umami's existing components, responsive layout and light/dark themes, with English and Simplified Chinese translations. Initial load fetches capabilities only. Visual and JSON modes use the same schema. Nested filters, metric filters, numeric strings and unknown/invalid JSON survive editing without silent conversion. For `countDistinct`, use **Add distinct field** to build a tuple; removing all but one field restores the single-field form. Property keys/types are entered explicitly; no unbounded property-discovery query is issued.
 
 Run assesses the frozen request first unless a fresh matching assessment already exists. Editing invalidates the displayed assessment; old responses cannot overwrite a newer request. No automatic reruns occur on focus or reconnection. Cancel aborts the request. Column sorting and pagination execute on the server using the displayed result's query; edited drafts remain separate until Run is clicked. Mobile navigation switches between editing, assessment and results.
 

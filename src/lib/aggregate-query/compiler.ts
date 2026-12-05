@@ -177,6 +177,14 @@ export function compileAggregate(
         ? `count(*) FILTER (WHERE ${condition})`
         : `countIf(${condition})`;
     if (metric.op === 'count') return count;
+    if (metric.op === 'countDistinct' && metric.fields) {
+      const columns = metric.fields.map(col);
+      // Typed tuples preserve boundaries; incomplete tuples never contribute on either backend.
+      const valid = `(${condition}) AND ${columns.map(c => `${c} IS NOT NULL`).join(' AND ')}`;
+      return pg
+        ? `count(DISTINCT ROW(${columns.join(', ')})) FILTER (WHERE ${valid})`
+        : `uniqExactIf(tuple(${columns.join(', ')}), ${valid})`;
+    }
     if (metric.op === 'countDistinct')
       return pg
         ? `count(DISTINCT ${expr}) FILTER (WHERE ${condition})`

@@ -3,6 +3,7 @@ import {
   builtinFields,
   comparisonOps,
   type FieldRef,
+  fieldKey,
   fieldType,
   isIdentifier,
   metricOps,
@@ -17,6 +18,7 @@ export const protocolLimits = {
   days: 366,
   groups: 4,
   metrics: 12,
+  distinctFields: 4,
   properties: 16,
   filterDepth: 5,
   filterNodes: 100,
@@ -108,6 +110,7 @@ export const metricSchema = z.strictObject({
   id,
   op: z.enum(metricOps),
   field: fieldSchema.optional(),
+  fields: z.array(fieldSchema).min(2).max(protocolLimits.distinctFields).optional(),
   filter: filterSchema.optional(),
 });
 export const orderSchema = z.strictObject({
@@ -257,8 +260,20 @@ export const querySchema = queryShape.superRefine((q, ctx) => {
   q.metrics.forEach((m, i) => {
     if (ids.has(m.id)) issue(['metrics', i, 'id'], 'Duplicate id.');
     ids.add(m.id);
-    if (m.op !== 'count' && !m.field)
+    if (m.op !== 'count' && !m.field && !m.fields)
       issue(['metrics', i, 'field'], 'This metric requires a field.');
+    if (m.fields) {
+      if (m.op !== 'countDistinct')
+        issue(['metrics', i, 'fields'], 'Multiple fields are only available to countDistinct.');
+      if (m.field) issue(['metrics', i, 'field'], 'Use either field or fields, not both.');
+      const seen = new Set<string>();
+      m.fields.forEach((f, j) => {
+        checkField(f, ['metrics', i, 'fields', j], m.op === 'countDistinct');
+        const key = fieldKey(f);
+        if (seen.has(key)) issue(['metrics', i, 'fields', j], 'Duplicate distinct field.');
+        seen.add(key);
+      });
+    }
     if (m.field) {
       checkField(m.field, ['metrics', i, 'field'], m.op === 'countDistinct');
       if (['sum', 'avg', 'min', 'max'].includes(m.op) && fieldType(m.field) !== 'number')

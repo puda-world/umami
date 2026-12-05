@@ -108,3 +108,38 @@ test('cancel aborts transport and a late response cannot publish results', async
   await waitFor(() => expect(screen.getByText('Query cancelled.')).toBeInTheDocument());
   expect(api.post).toHaveBeenCalledTimes(1);
 });
+
+test('tuple distinct imports, edits, bounds field count, executes and returns to single-field mode', async () => {
+  const { user } = render(<AggregateQueryPage websiteId="website-1" />);
+  const fields = [
+    { kind: 'property', key: 'product', type: 'string' },
+    { kind: 'builtin', name: 'sessionId' },
+  ];
+  const query = { ...input(), metrics: [{ id: 'visitors', op: 'countDistinct', fields }] };
+  await user.click(screen.getAllByRole('button', { name: 'JSON' })[0]);
+  fireEvent.change(screen.getByRole('textbox', { name: 'JSON request' }), {
+    target: { value: JSON.stringify(query) },
+  });
+  await user.click(screen.getByRole('button', { name: 'Visual' }));
+  expect(screen.getByRole('textbox', { name: 'Property key' })).toHaveValue('product');
+  await user.click(screen.getByRole('button', { name: 'Add distinct field' }));
+  fireEvent.change(screen.getAllByRole('textbox', { name: 'Property key' })[1], {
+    target: { value: 'category' },
+  });
+  await user.click(screen.getByRole('button', { name: 'Add distinct field' }));
+  fireEvent.change(screen.getAllByRole('textbox', { name: 'Property key' })[2], {
+    target: { value: 'variant' },
+  });
+  expect(screen.getByRole('button', { name: 'Add distinct field' })).toBeDisabled();
+  await user.click(screen.getAllByRole('button', { name: 'Remove distinct field' })[3]);
+  await user.click(screen.getAllByRole('button', { name: 'Remove distinct field' })[2]);
+  await user.click(screen.getByRole('button', { name: 'Run query' }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+  expect(api.post.mock.calls[1][1].metrics[0]).toEqual(query.metrics[0]);
+  await user.click(screen.getAllByRole('button', { name: 'Remove distinct field' })[0]);
+  await user.click(screen.getAllByRole('button', { name: 'JSON' })[0]);
+  const exported = JSON.parse(
+    (screen.getByRole('textbox', { name: 'JSON request' }) as HTMLTextAreaElement).value,
+  );
+  expect(exported.metrics[0]).toEqual({ id: 'visitors', op: 'countDistinct', field: fields[1] });
+});

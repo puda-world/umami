@@ -3147,7 +3147,9 @@ export interface components {
         groupDimensions: number;
         includesGroupCount: boolean;
         listValues: number;
+        maxDistinctFields: number;
         metrics: number;
+        multiFieldDistinctMetrics: number;
         negations: number;
         orBranches: number;
         /** @description Names of the custom properties. */
@@ -16846,6 +16848,48 @@ export interface operations {
                   /** @enum {string} */
                   type: 'string' | 'number' | 'boolean' | 'date';
                 };
+            fields?: (
+              | {
+                  /** @constant */
+                  kind: 'builtin';
+                  /**
+                   * @description Display name of the resource.
+                   * @enum {string}
+                   */
+                  name:
+                    | 'eventName'
+                    | 'eventType'
+                    | 'hostname'
+                    | 'urlPath'
+                    | 'urlQuery'
+                    | 'pageTitle'
+                    | 'referrerDomain'
+                    | 'tag'
+                    | 'utmSource'
+                    | 'utmMedium'
+                    | 'utmCampaign'
+                    | 'utmContent'
+                    | 'utmTerm'
+                    | 'country'
+                    | 'region'
+                    | 'city'
+                    | 'browser'
+                    | 'os'
+                    | 'device'
+                    | 'language'
+                    | 'timestamp'
+                    | 'eventId'
+                    | 'sessionId'
+                    | 'visitId';
+                }
+              | {
+                  key: string;
+                  /** @constant */
+                  kind: 'property';
+                  /** @enum {string} */
+                  type: 'string' | 'number' | 'boolean' | 'date';
+                }
+            )[];
             filter?: components['schemas']['EventAggregateFilter'];
             /** @description Unique identifier of the resource. */
             id: string;
@@ -17250,6 +17294,48 @@ export interface operations {
                   /** @enum {string} */
                   type: 'string' | 'number' | 'boolean' | 'date';
                 };
+            fields?: (
+              | {
+                  /** @constant */
+                  kind: 'builtin';
+                  /**
+                   * @description Display name of the resource.
+                   * @enum {string}
+                   */
+                  name:
+                    | 'eventName'
+                    | 'eventType'
+                    | 'hostname'
+                    | 'urlPath'
+                    | 'urlQuery'
+                    | 'pageTitle'
+                    | 'referrerDomain'
+                    | 'tag'
+                    | 'utmSource'
+                    | 'utmMedium'
+                    | 'utmCampaign'
+                    | 'utmContent'
+                    | 'utmTerm'
+                    | 'country'
+                    | 'region'
+                    | 'city'
+                    | 'browser'
+                    | 'os'
+                    | 'device'
+                    | 'language'
+                    | 'timestamp'
+                    | 'eventId'
+                    | 'sessionId'
+                    | 'visitId';
+                }
+              | {
+                  key: string;
+                  /** @constant */
+                  kind: 'property';
+                  /** @enum {string} */
+                  type: 'string' | 'number' | 'boolean' | 'date';
+                }
+            )[];
             filter?: components['schemas']['EventAggregateFilter'];
             /** @description Unique identifier of the resource. */
             id: string;

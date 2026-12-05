@@ -12,7 +12,7 @@ import {
   presenceOps,
   timeUnits,
 } from '@/lib/aggregate-query/fields';
-import type { AggregateQuery, Filter } from '@/lib/aggregate-query/schema';
+import { type AggregateQuery, type Filter, protocolLimits } from '@/lib/aggregate-query/schema';
 import styles from './QueryBuilder.module.css';
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -322,6 +322,18 @@ export function QueryBuilder({
   const t = useTranslations('aggregateQuery');
   const change = (patch: Partial<AggregateQuery>) =>
     onChange({ ...query, ...patch, page: { ...query.page, ...patch.page, offset: 0 } });
+  const distinctFields = (index: number, fields: FieldRef[]) =>
+    change({
+      metrics: query.metrics.map((m, i) =>
+        i === index
+          ? {
+              ...m,
+              field: fields.length === 1 ? fields[0] : undefined,
+              fields: fields.length > 1 ? fields : undefined,
+            }
+          : m,
+      ),
+    });
   const nextId = (prefix: string) => {
     let i = 1;
     const used = [...query.groupBy, ...query.metrics].map(item => item.id);
@@ -549,6 +561,7 @@ export function QueryBuilder({
                         : {
                             ...item,
                             op: op as any,
+                            fields: undefined,
                             field:
                               op === 'count'
                                 ? undefined
@@ -623,6 +636,48 @@ export function QueryBuilder({
                   }
                 />
               </div>
+            )}
+            {m.fields?.map((field, fieldIndex) => (
+              <div className={styles.row} key={fieldIndex}>
+                <FieldEditor
+                  field={field}
+                  identifiers
+                  onChange={next =>
+                    distinctFields(
+                      i,
+                      m.fields.map((f, n) => (n === fieldIndex ? next : f)),
+                    )
+                  }
+                />
+                <Remove
+                  label={t('removeDistinctField')}
+                  onPress={() =>
+                    distinctFields(
+                      i,
+                      m.fields.filter((_, n) => n !== fieldIndex),
+                    )
+                  }
+                />
+              </div>
+            ))}
+            {m.op === 'countDistinct' && (
+              <>
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  isDisabled={(m.fields?.length || 1) >= protocolLimits.distinctFields}
+                  onPress={() =>
+                    distinctFields(i, [
+                      ...(m.fields || [m.field]),
+                      { kind: 'property', key: '', type: 'string' },
+                    ])
+                  }
+                >
+                  <Plus size={14} />
+                  {t('addDistinctField')}
+                </Button>
+                {!!m.fields && <p className={styles.muted}>{t('distinctFieldsHint')}</p>}
+              </>
             )}
             <details open={!!m.filter}>
               <summary>{t('metricFilter')}</summary>

@@ -240,6 +240,115 @@ describe.runIf(enabled)('real database aggregate parity', () => {
     }
     return record;
   };
+  test('tuple sessions equal per-product sums, preserve scalar distinct and paginate global ranks', async () => {
+    const tuple = {
+      id: 'visitors',
+      op: 'countDistinct',
+      fields: [prop('product'), { kind: 'builtin', name: 'sessionId' }],
+    };
+    const query = {
+      ...base(),
+      metrics: [
+        tuple,
+        { id: 'sessions', op: 'countDistinct', field: { kind: 'builtin', name: 'sessionId' } },
+        {
+          ...tuple,
+          id: 'purchases',
+          filter: { field: { kind: 'builtin', name: 'eventName' }, op: 'eq', value: 'purchase' },
+        },
+        { id: 'typed', op: 'countDistinct', fields: [prop('product'), prop('amount', 'number')] },
+      ],
+    };
+    expect((await both(query)).rows).toEqual([
+      { visitors: '4', sessions: '3', purchases: '3', typed: '4' },
+    ]);
+    const perProduct = await both({
+      ...base(),
+      groupBy: [{ id: 'product', field: prop('product'), missing: 'exclude' }],
+      metrics: [query.metrics[1]],
+    });
+    expect(perProduct.rows.reduce((sum, row) => sum + Number(row.sessions), 0)).toBe(4);
+    const ranked = {
+      ...base(),
+      groupBy: [{ id: 'country', field: { kind: 'builtin', name: 'country' } }],
+      metrics: [tuple],
+      orderBy: [{ field: 'visitors', direction: 'desc' }],
+      page: { limit: 1, offset: 0, includeTotal: true },
+    };
+    const first = await both(ranked);
+    expect(first.rows).toEqual([{ country: 'CN', visitors: '2' }]);
+    expect(first.page).toMatchObject({ totalGroups: '2', hasMore: true });
+    expect((await both({ ...ranked, page: { ...ranked.page, offset: 1 } })).rows).toEqual([
+      { country: 'SG', visitors: '2' },
+    ]);
+  }, 20000);
+
+  test('tuple boundaries cannot collide, empty custom strings remain values and incomplete tuples are excluded', async () => {
+    const pairs = [
+      ['a|b', 'c'],
+      ['a', 'b|c'],
+      ['a|b', 'c'],
+      ['', 'c'],
+      ['a', null],
+      [null, 'c'],
+      [null, null],
+    ];
+    for (const pair of pairs) {
+      const record = await addEvent('tuple', null);
+      for (const [i, value] of pair.entries()) {
+        if (value === null) continue;
+        const key = `part${i}`;
+        await pool.query(
+          'INSERT INTO event_data(event_data_id,website_id,website_event_id,data_key,data_type,string_value,created_at) VALUES($1,$2,$3,$4,1,$5,$6)',
+          [
+            randomUUID(),
+            site,
+            record.event_id,
+            key,
+            value,
+            new Date(`${record.created_at.replace(' ', 'T')}Z`),
+          ],
+        );
+        await ch.insert({
+          table: 'event_data',
+          format: 'JSONEachRow',
+          values: [
+            {
+              website_id: site,
+              event_id: record.event_id,
+              session_id: fixtureSession,
+              created_at: record.created_at,
+              data_key: key,
+              data_type: 1,
+              string_value: value,
+            },
+          ],
+        });
+      }
+    }
+    const query = {
+      ...base(),
+      events: { type: 'custom', names: ['tuple'] },
+      metrics: [
+        { id: 'pairs', op: 'countDistinct', fields: [prop('part0'), prop('part1')] },
+        {
+          id: 'four',
+          op: 'countDistinct',
+          fields: [
+            prop('part0'),
+            prop('part1'),
+            { kind: 'builtin', name: 'sessionId' },
+            { kind: 'builtin', name: 'country' },
+          ],
+        },
+        { id: 'missing', op: 'countDistinct', fields: [prop('part0'), prop('absent')] },
+      ],
+    };
+    expect((await both(query)).rows).toEqual([{ pairs: '3', four: '3', missing: '0' }]);
+    expect(
+      (await both({ ...query, events: { type: 'custom', names: ['no-events'] } })).rows,
+    ).toEqual([{ pairs: '0', four: '0', missing: '0' }]);
+  }, 20000);
   test('native decimal sums exceed JS safe integers without precision loss', async () => {
     for (let i = 0; i < 11; i++) await addEvent('big', '900719925474099.1234');
     const result = await both({

@@ -61,6 +61,8 @@ export const assessmentSchema = z
       metrics: z.number(),
       propertyKeys: z.number(),
       exactDistinctMetrics: z.number(),
+      multiFieldDistinctMetrics: z.number(),
+      maxDistinctFields: z.number(),
       filterNodes: z.number(),
       filterDepth: z.number(),
       orBranches: z.number(),

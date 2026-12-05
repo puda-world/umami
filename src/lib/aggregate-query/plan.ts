@@ -11,6 +11,7 @@ export function queryFields(query: AggregateQuery): FieldRef[] {
   });
   query.metrics.forEach(m => {
     add(m.field);
+    m.fields?.forEach(add);
     visitFilter(m.filter, p => add(p.field));
   });
   visitFilter(query.where, p => add(p.field));

@@ -67,6 +67,13 @@ export function assessQuery(
 ) {
   const fields = queryFields(query);
   const exactDistinctMetrics = query.metrics.filter(m => m.op === 'countDistinct').length;
+  const multiFieldDistinctMetrics = query.metrics.filter(
+    m => m.op === 'countDistinct' && m.fields,
+  ).length;
+  const maxDistinctFields = Math.max(
+    0,
+    ...query.metrics.filter(m => m.op === 'countDistinct').map(m => m.fields?.length || 1),
+  );
   const requiresMetricSort = query.orderBy.some(o => query.metrics.some(m => m.id === o.field));
   const filters = {
     nodes: 0,
@@ -104,6 +111,7 @@ export function assessQuery(
   });
   const warnings: string[] = [];
   if (exactDistinctMetrics) warnings.push('EXACT_DISTINCT_STATE');
+  if (multiFieldDistinctMetrics) warnings.push('MULTI_FIELD_DISTINCT_STATE');
   if (requiresMetricSort) warnings.push('GLOBAL_METRIC_SORT');
   if (query.page.includeTotal) warnings.push('GROUP_COUNT_BRANCH');
   if (query.page.offset >= 1000) warnings.push('DEEP_OFFSET');
@@ -142,6 +150,8 @@ export function assessQuery(
       metrics: query.metrics.length,
       propertyKeys: new Set(fields.filter(f => f.kind === 'property').map(f => f.key)).size,
       exactDistinctMetrics,
+      multiFieldDistinctMetrics,
+      maxDistinctFields,
       filterNodes: filters.nodes,
       filterDepth: filters.depth,
       orBranches: filters.orBranches,
