@@ -126,6 +126,23 @@ Run assesses the frozen request first unless a fresh matching assessment already
 
 Import/download requests as JSON, copy JSON/cURL/fetch, or download the current result page. Generated examples contain a token placeholder. Imported files cannot choose an arbitrary endpoint or headers. Drafts are not persisted; server-side favorites, query sharing and full exports are outside this release.
 
+## PostgreSQL query optimization
+
+The compiler derives necessary positive equality/IN predicates from `where` conjunctions for any typed property key. It does not recognize business names or move metric filters into the global filter. OR/NOT branches and other operators remain in the final filter; safe sibling conjuncts can still narrow candidates. All final predicates and grouping exclusions are preserved. ClickHouse SQL remains on the original path.
+
+With eligible predicates, a non-materialized base allows PostgreSQL to combine event and property conditions, and a materialized candidate set limits the expensive property-value pivot to matching events. A separate key/count-only check retains the original pre-WHERE duplicate-property diagnostic scope, including excluded events and wrong-type duplicate rows. Without eligible predicates the original property pivot remains. PostgreSQL skips the redundant base event-ID distinct and duplicate-event diagnostic because event_id and the joined session_id have primary-key uniqueness. This does not remove metric-level session or tuple distincts. No new index or schema migration is required.
+
+The API/result/error contract is unchanged. The earlier compiler is frozen under `src/lib/aggregate-query/__fixtures__/compiler-before-pushdown.ts` for real database differential tests, not a production fallback. Each PostgreSQL and ClickHouse integration case compares rows, columns, pagination and error codes/messages with that baseline. Tests cover positive filters, typed/missing values, mixed boolean logic, metric filters, exact amounts, hidden duplicates, site isolation and pagination. Do not replace or regenerate the frozen compiler when editing the production planner.
+
+An optional synthetic benchmark seeds 50,000 events and 200,000 property rows in the disposable PostgreSQL database, compares results, and measures `EXPLAIN (ANALYZE, BUFFERS)`. A local three-run sample reduced pivoted events from 50,000 to 404 and median execution time from approximately 771 ms to 224 ms. This is a synthetic warm-run sample, not a production latency guarantee. Duplicate-property validation still scans the original candidate scope, and broad filters may save less work.
+
+```sh
+AGGREGATE_BENCHMARK=1 AGGREGATE_TEST_DATABASE_URL='postgresql://umami:umami-local-test@127.0.0.1:55432/umami_aggregate_test' \
+  TZ=UTC node node_modules/vitest/vitest.mjs run src/lib/aggregate-query/pushdown-benchmark.integration.test.ts --silent=false --reporter=verbose
+```
+
+The separate administrator SQL endpoint is documented in [admin-sql-query.md](admin-sql-query.md); application clients should keep using this scoped, typed aggregate API.
+
 ## Verification
 
 Use Node and pnpm versions required by this repository. Run `pnpm install --frozen-lockfile`, generate Prisma, and build workspace packages first. Unit/UI tests are included in `TZ=UTC pnpm test`; the existing date/crypto tests assume a UTC process timezone. `pnpm exec tsc --noEmit` is required separately because the existing Next build skips TypeScript errors.

@@ -1,5 +1,13 @@
 import { type FieldRef, fieldKey } from './fields';
-import { type AggregateQuery, visitFilter } from './schema';
+import { type AggregateQuery, type Filter, type Predicate, visitFilter } from './schema';
+
+/** Only necessary positive conjuncts can narrow the candidate events. Never lift metric filters. */
+export function candidatePredicates(node?: Filter): Predicate[] {
+  if (!node) return [];
+  if ('all' in node) return node.all.flatMap(candidatePredicates);
+  if ('any' in node || 'not' in node) return [];
+  return node.field.kind === 'property' && ['eq', 'in'].includes(node.op) ? [node] : [];
+}
 
 export function queryFields(query: AggregateQuery): FieldRef[] {
   const fields = new Map<string, FieldRef>();

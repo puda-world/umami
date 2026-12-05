@@ -7,6 +7,7 @@ import { createClient } from '@clickhouse/client';
 import bcrypt from 'bcryptjs';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { type Backend, compileAggregate } from './compiler';
+import { compileAggregate as compileBeforePushdown } from './__fixtures__/compiler-before-pushdown';
 import { normalizePlan } from './estimate';
 import { formatAggregateResult } from './result';
 import { parseAggregateQuery } from './schema';
@@ -177,20 +178,38 @@ describe.runIf(enabled)('real database aggregate parity', () => {
   });
 
   const execute = async (input: any, backend: Backend, websiteId = site) => {
-    const query = parseAggregateQuery(input),
-      compiled = compileAggregate(query, websiteId, backend);
-    const rows =
-      backend === 'postgresql'
-        ? (await pool.query(compiled.sql, compiled.values)).rows
-        : await (
-            await ch.query({
-              query: compiled.sql,
-              query_params: compiled.params,
-              format: 'JSONEachRow',
-              clickhouse_settings: { join_use_nulls: 1 },
-            })
-          ).json<any>();
-    return formatAggregateResult(rows, query, query.range, 'test');
+    const query = parseAggregateQuery(input);
+    const run = async (compile: typeof compileAggregate) => {
+      try {
+        const compiled = compile(query, websiteId, backend);
+        const rows =
+          backend === 'postgresql'
+            ? (await pool.query(compiled.sql, compiled.values)).rows
+            : await (
+                await ch.query({
+                  query: compiled.sql,
+                  query_params: compiled.params,
+                  format: 'JSONEachRow',
+                  clickhouse_settings: { join_use_nulls: 1 },
+                })
+              ).json<any>();
+        return { result: formatAggregateResult(rows, query, query.range, 'test') };
+      } catch (error) {
+        return { error: error as Error & { code?: string } };
+      }
+    };
+    const current = await run(compileAggregate),
+      previous = await run(compileBeforePushdown);
+    if (current.error || previous.error) {
+      expect(current.error?.code).toEqual(previous.error?.code);
+      expect(current.error?.message).toEqual(previous.error?.message);
+      expect(current.error).toBeDefined();
+      throw current.error;
+    }
+    expect(current.result.rows).toEqual(previous.result.rows);
+    expect(current.result.page).toEqual(previous.result.page);
+    expect(current.result.columns).toEqual(previous.result.columns);
+    return current.result;
   };
   const both = async (query: any) => {
     const pg = await execute(query, 'postgresql'),
@@ -420,6 +439,91 @@ describe.runIf(enabled)('real database aggregate parity', () => {
     await expect(
       execute({ ...base(), events: { type: 'custom', names: ['duplicate'] } }, 'clickhouse'),
     ).rejects.toMatchObject({ code: 'DUPLICATE_EVENT' });
+  });
+  test('positive predicates preserve types, nulls, complex branches, metric filters and pagination', async () => {
+    const filters = [
+      { field: prop('product'), op: 'eq', value: 'A' },
+      { field: prop('product'), op: 'in', values: ['A', 'B', 'missing'] },
+      { field: prop('amount', 'number'), op: 'eq', value: '10.125' },
+      { field: prop('amount', 'number'), op: 'in', values: ['0', '-0.1250'] },
+      { field: prop('active', 'boolean'), op: 'eq', value: true },
+      { field: prop('amount', 'string'), op: 'eq', value: '99' },
+      { field: prop('absent'), op: 'eq', value: '' },
+      {
+        all: [
+          { field: prop('product'), op: 'eq', value: 'A' },
+          {
+            any: [
+              { field: prop('amount', 'number'), op: 'missing' },
+              { field: prop('amount', 'number'), op: 'gte', value: '0' },
+            ],
+          },
+        ],
+      },
+      {
+        any: [
+          { field: prop('product'), op: 'eq', value: 'A' },
+          { field: prop('product'), op: 'missing' },
+        ],
+      },
+      { not: { field: prop('product'), op: 'in', values: ['A'] } },
+    ];
+    for (const where of filters)
+      for (const offset of [0, 1, 99]) {
+        await both({
+          ...base(),
+          where,
+          groupBy: [{ id: 'product', field: prop('product') }],
+          metrics: [
+            { id: 'events', op: 'count' },
+            { id: 'amount', op: 'sum', field: prop('amount', 'number') },
+            {
+              id: 'purchases',
+              op: 'count',
+              filter: {
+                field: { kind: 'builtin', name: 'eventName' },
+                op: 'eq',
+                value: 'purchase',
+              },
+            },
+          ],
+          orderBy: [{ field: 'amount', direction: 'desc' }],
+          page: { limit: 1, offset, includeTotal: true },
+        });
+      }
+  });
+  test('ambiguous attributes outside an early candidate filter still fail, including wrong types', async () => {
+    const event = await addEvent('excluded-ambiguity', '1.0000');
+    await pool.query(
+      'INSERT INTO event_data(event_data_id,website_id,website_event_id,data_key,data_type,string_value) VALUES($1,$2,$3,$4,1,$5)',
+      [randomUUID(), site, event.event_id, 'amount', 'wrong type'],
+    );
+    await ch.insert({
+      table: 'event_data',
+      format: 'JSONEachRow',
+      values: [
+        {
+          website_id: site,
+          event_id: event.event_id,
+          session_id: fixtureSession,
+          created_at: event.created_at,
+          data_key: 'amount',
+          data_type: 1,
+          string_value: 'wrong type',
+        },
+      ],
+    });
+    for (const engine of ['postgresql', 'clickhouse'] as const)
+      await expect(
+        execute(
+          {
+            ...base(),
+            events: { type: 'custom', names: ['excluded-ambiguity'] },
+            where: { field: prop('amount', 'number'), op: 'eq', value: '999' },
+          },
+          engine,
+        ),
+      ).rejects.toMatchObject({ code: 'AMBIGUOUS_PROPERTY' });
   });
   test('global ranking, native decimals, missing group, precise sessions and conditional metrics', async () => {
     const result = await both({

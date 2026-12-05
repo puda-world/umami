@@ -4,6 +4,7 @@ import { z } from 'zod';
 import prisma from '@/lib/prisma';
 import redis from '@/lib/redis';
 import { parseRequest, setWebsiteDate } from '@/lib/request';
+import { readQueryBody } from '@/lib/query-body';
 import { canViewWebsite } from '@/permissions/website';
 import { databaseError, runAggregateSql } from '@/queries/sql/events/getEventAggregate';
 import { type Backend, compileAggregate } from './compiler';
@@ -61,36 +62,6 @@ async function authorize(request: Request, websiteId: string) {
   return { auth, website };
 }
 
-async function readBody(request: Request) {
-  const length = Number(request.headers.get('content-length') || 0);
-  if (length > protocolLimits.bodyBytes)
-    throw new AggregateQueryError('QUERY_TOO_LARGE', 'Query body exceeds 64 KiB.', 413);
-  if (!request.body) throw new AggregateQueryError('INVALID_QUERY', 'A JSON query is required.');
-  const reader = request.body.getReader(),
-    chunks: Uint8Array[] = [];
-  let bytes = 0;
-  try {
-    while (true) {
-      request.signal.throwIfAborted();
-      const part = await reader.read();
-      if (part.done) break;
-      bytes += part.value.byteLength;
-      if (bytes > protocolLimits.bodyBytes) {
-        await reader.cancel();
-        throw new AggregateQueryError('QUERY_TOO_LARGE', 'Query body exceeds 64 KiB.', 413);
-      }
-      chunks.push(part.value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  } catch {
-    throw new AggregateQueryError('INVALID_QUERY', 'Invalid JSON.');
-  }
-}
-
 const response = (data: unknown, status = 200) =>
   Response.json(data, {
     status,
@@ -128,7 +99,7 @@ export async function handleAggregate(
     const mode = new URL(request.url).searchParams.get('mode') || 'plan';
     if (operation === 'estimate' && !['static', 'plan'].includes(mode))
       throw new AggregateQueryError('INVALID_QUERY', 'Unknown estimate mode.');
-    const query = parseAggregateQuery(await readBody(request));
+    const query = parseAggregateQuery(await readQueryBody(request));
     const requested = { ...query.range };
     const dates = await setWebsiteDate(websiteId, {
       startDate: new Date(query.range.startAt),

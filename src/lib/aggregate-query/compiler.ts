@@ -1,5 +1,5 @@
 import { builtinFields, type FieldRef, fieldKey, fieldType } from './fields';
-import { effectiveOrder, queryFields } from './plan';
+import { candidatePredicates, effectiveOrder, queryFields } from './plan';
 import type { AggregateQuery, Filter, Metric } from './schema';
 
 export type Backend = 'postgresql' | 'clickhouse';
@@ -43,6 +43,7 @@ export function compileAggregate(
       'DateTime64',
     );
   const site = bind(websiteId, 'UUID');
+  const candidates = pg ? candidatePredicates(query.where) : [];
   const fields = queryFields(query);
   const properties = fields.filter(
     (f): f is Extract<FieldRef, { kind: 'property' }> => f.kind === 'property',
@@ -84,8 +85,31 @@ export function compileAggregate(
   if (query.events.names)
     eventWhere.push(`e.event_name IN (${query.events.names.map(n => bind(n)).join(', ')})`);
   const ctes = [
-    `base AS ${pg ? 'MATERIALIZED ' : ''}(SELECT e.event_id${baseColumns.length ? `, ${baseColumns.join(', ')}` : ''} FROM website_event e ${pg && hasSession ? 'LEFT JOIN session s ON s.session_id = e.session_id AND s.website_id = e.website_id' : ''} WHERE ${eventWhere.join(' AND ')})`,
+    `base AS ${pg ? (candidates.length ? 'NOT MATERIALIZED ' : 'MATERIALIZED ') : ''}(SELECT e.event_id${baseColumns.length ? `, ${baseColumns.join(', ')}` : ''} FROM website_event e ${pg && hasSession ? 'LEFT JOIN session s ON s.session_id = e.session_id AND s.website_id = e.website_id' : ''} WHERE ${eventWhere.join(' AND ')})`,
   ];
+  if (candidates.length) {
+    const predicates = candidates.map(node => {
+      const field = node.field as Extract<FieldRef, { kind: 'property' }>;
+      const typeId = { string: 1, number: 2, boolean: 3, date: 4 }[field.type];
+      const source =
+        field.type === 'number'
+          ? 'd.number_value'
+          : field.type === 'date'
+            ? 'd.date_value'
+            : '(d.string_value COLLATE "C")';
+      const args = (node.op === 'eq' ? [node.value] : node.values).map(value =>
+        field.type === 'date'
+          ? dateParam(Date.parse(String(value)))
+          : bind(
+              typeof value === 'boolean' ? String(value) : value,
+              field.type === 'number' ? 'Decimal' : 'String',
+            ),
+      );
+      return `EXISTS (SELECT 1 FROM event_data d WHERE d.website_id = ${site} AND d.website_event_id = base.event_id AND d.data_key = ${bind(field.key)} AND d.data_type = ${typeId} AND ${source} IN (${args.join(', ')}))`;
+    });
+    ctes.push(`candidates AS MATERIALIZED (SELECT * FROM base WHERE ${predicates.join(' AND ')})`);
+  }
+  const selectedBase = candidates.length ? 'candidates' : 'base';
 
   if (properties.length) {
     const propColumns = properties.flatMap((p, i) => {
@@ -104,11 +128,11 @@ export function compileAggregate(
       ];
     });
     ctes.push(
-      `props AS ${pg ? 'MATERIALIZED ' : ''}(SELECT d.${pg ? 'website_event_id' : 'event_id'} AS event_id, ${propColumns.join(', ')} FROM event_data d INNER JOIN (SELECT DISTINCT event_id FROM base) selected ON selected.event_id = d.${pg ? 'website_event_id' : 'event_id'} WHERE d.website_id = ${site} AND d.data_key IN (${[...new Set(properties.map(p => p.key))].map(k => bind(k)).join(', ')}) GROUP BY d.${pg ? 'website_event_id' : 'event_id'})`,
+      `props AS ${pg ? 'MATERIALIZED ' : ''}(SELECT d.${pg ? 'website_event_id' : 'event_id'} AS event_id, ${propColumns.join(', ')} FROM event_data d INNER JOIN ${pg ? selectedBase : '(SELECT DISTINCT event_id FROM base)'} selected ON selected.event_id = d.${pg ? 'website_event_id' : 'event_id'} WHERE d.website_id = ${site} AND d.data_key IN (${[...new Set(properties.map(p => p.key))].map(k => bind(k)).join(', ')}) GROUP BY d.${pg ? 'website_event_id' : 'event_id'})`,
     );
   }
   ctes.push(
-    `facts AS (SELECT base.*${properties.length ? `, ${properties.flatMap((_, i) => [`props.p${i} AS p${i}`, `coalesce(props.c${i}, 0) AS c${i}`]).join(', ')}` : ''} FROM base ${properties.length ? 'LEFT JOIN props ON props.event_id = base.event_id' : ''})`,
+    `facts AS (SELECT base.*${properties.length ? `, ${properties.flatMap((_, i) => [`props.p${i} AS p${i}`, `coalesce(props.c${i}, 0) AS c${i}`]).join(', ')}` : ''} FROM ${selectedBase} base ${properties.length ? 'LEFT JOIN props ON props.event_id = base.event_id' : ''})`,
   );
 
   const predicate = (node: Filter<any> | undefined, having = false): string => {
@@ -233,10 +257,15 @@ export function compileAggregate(
   const diagnostics = {
     _groups: '(SELECT count(*) FROM grouped)',
     _total: query.page.includeTotal ? '(SELECT count(*) FROM eligible)' : 'NULL',
-    _duplicates: `(SELECT count(*) - ${pg ? 'count(DISTINCT event_id)' : 'uniqExact(event_id)'} FROM base)`,
-    _ambiguous: properties.length
-      ? `(SELECT count(*) FROM props WHERE ${properties.map((_, i) => `c${i} > 1`).join(' OR ')})`
-      : zero,
+    // PostgreSQL event_id and the joined session_id are primary keys: base is unique already.
+    _duplicates: pg ? zero : '(SELECT count(*) - uniqExact(event_id) FROM base)',
+    // Preserve the original pre-WHERE diagnostic scope, including properties of excluded events.
+    // Only keys/counts are needed here; avoid pivoting every value of those events.
+    _ambiguous: candidates.length
+      ? `(SELECT count(*) FROM (SELECT d.website_event_id, d.data_key FROM event_data d INNER JOIN base ON base.event_id = d.website_event_id WHERE d.website_id = ${site} AND d.data_key IN (${[...new Set(properties.map(p => p.key))].map(k => bind(k)).join(', ')}) GROUP BY d.website_event_id, d.data_key HAVING count(*) > 1) ambiguous)`
+      : properties.length
+        ? `(SELECT count(*) FROM props WHERE ${properties.map((_, i) => `c${i} > 1`).join(' OR ')})`
+        : zero,
   };
   const sql = `WITH ${ctes.join(',\n')}\nSELECT 'row' AS _kind, _position, ${[...dataColumns.map(c => `${c.sql} AS ${c.name}`), ...Object.keys(diagnostics).map(k => `${text('NULL')} AS ${k}`)].join(', ')} FROM paged\nUNION ALL\nSELECT 'meta' AS _kind, 0 AS _position, ${[...dataColumns.map(c => `${text('NULL')} AS ${c.name}`), ...Object.entries(diagnostics).map(([k, expr]) => `${text(expr)} AS ${k}`)].join(', ')} ORDER BY _kind, _position`;
   return { sql, params, values, backend };
