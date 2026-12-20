@@ -35,9 +35,10 @@ const EQUALITY_OPERATORS: Operator[] = [OPERATORS.equals, OPERATORS.notEquals];
 const REGEX_OPERATORS: Operator[] = [OPERATORS.regex, OPERATORS.notRegex];
 
 let clickhouse: ClickHouseClient;
+let aggregateClient: ClickHouseClient;
 const enabled = Boolean(process.env.CLICKHOUSE_URL);
 
-function getClient() {
+function getClient(requestTimeout?: number) {
   const clickhouseUrl = process.env.CLICKHOUSE_URL;
 
   if (!clickhouseUrl) {
@@ -58,9 +59,16 @@ function getClient() {
     database: pathname.replace('/', ''),
     username: username,
     password,
+    ...(requestTimeout && {
+      request_timeout: requestTimeout,
+      clickhouse_settings: {
+        send_progress_in_http_headers: 1 as const,
+        http_headers_progress_interval_ms: '10000',
+      },
+    }),
   });
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (!requestTimeout && process.env.NODE_ENV !== 'production') {
     globalThis[CLICKHOUSE] = client;
   }
 
@@ -757,11 +765,19 @@ async function connect() {
   return clickhouse;
 }
 
+// Long queries need a separate socket timeout. Keep ordinary analytics and
+// ingestion on their existing pool, and let the query timer cancel SQL first.
+function connectAggregate(timeoutMs: number) {
+  aggregateClient ??= getClient(timeoutMs + 5000);
+  return aggregateClient;
+}
+
 export default {
   enabled,
   client: clickhouse,
   log,
   connect,
+  connectAggregate,
   getDateStringSQL,
   getDateSQL,
   getSearchSQL,

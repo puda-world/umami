@@ -12,7 +12,7 @@ export async function runAggregateSql(
   const { signal, timeoutMs, estimate } = options;
   signal?.throwIfAborted();
   if (compiled.backend === 'clickhouse') {
-    const client = await clickhouse.connect();
+    const client = estimate ? await clickhouse.connect() : clickhouse.connectAggregate(timeoutMs);
     const queryId = `aggregate-${randomUUID()}`;
     const controller = new AbortController();
     let completed = false,

@@ -103,12 +103,14 @@ Hard protocol limits: 64 KiB JSON, 366 days, four grouping dimensions, twelve me
 
 | Runtime environment variable | Default | Maximum |
 | --- | --- | --- |
-| `AGGREGATE_TIMEOUT_MS` | 15000 | 30000 |
+| `AGGREGATE_TIMEOUT_MS` | 600000 | 600000 |
 | `AGGREGATE_ESTIMATE_TIMEOUT_MS` | 2000 | 5000 |
 | `AGGREGATE_MAX_GROUPS` | 100000 | 1000000 |
 | `AGGREGATE_USER_CONCURRENCY` | 2 | 8 |
 | `AGGREGATE_SITE_CONCURRENCY` | 4 | 16 |
 | `AGGREGATE_GLOBAL_CONCURRENCY` | 8 | 32 |
+
+Set `AGGREGATE_TIMEOUT_MS` on the Umami service and restart all its replicas. Each execution (including each page) defaults to ten minutes. The capabilities endpoint publishes the effective value as `limits.timeoutMs` for Query Builder and Strapi. Strapi caches capabilities for one minute. Any proxy between the services must allow enough time for the response. Plan estimation retains its separate short deadline.
 
 Assessment has independent concurrency budgets (user/site/global: 1/2/4) and 20 requests per user per minute. When `REDIS_URL` is configured, leases and rate limits are atomic shared Redis operations. Without Redis, limits are local to the running service process; capabilities reports `concurrencyScope`. Configure Redis for coordinated budgets across replicas. Assessment and execution budgets are separate and both consume database capacity.
 

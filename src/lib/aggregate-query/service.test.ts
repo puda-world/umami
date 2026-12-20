@@ -47,6 +47,22 @@ beforeEach(() => {
   ]);
 });
 
+test.each([
+  [undefined, 600_000],
+  ['45000', 45_000],
+  ['600001', 600_000],
+  ['invalid', 600_000],
+] as const)(
+  'advertises and applies the same aggregate deadline for %s',
+  async (setting, expected) => {
+    vi.stubEnv('AGGREGATE_TIMEOUT_MS', setting);
+    const caps = await (await handleAggregate(request(), site, 'capabilities')).json();
+    expect(caps.limits.timeoutMs).toBe(expected);
+    expect((await handleAggregate(request(), site, 'execute')).status).toBe(200);
+    expect(mocks.sql.mock.calls[0][1].timeoutMs).toBe(expected);
+  },
+);
+
 test('feature is explicitly enabled and every endpoint authorizes', async () => {
   vi.stubEnv('ENABLE_AGGREGATE_API', '');
   expect((await handleAggregate(request(), site, 'execute')).status).toBe(404);

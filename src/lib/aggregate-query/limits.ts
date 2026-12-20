@@ -2,13 +2,15 @@ import { randomUUID } from 'node:crypto';
 import redis from '@/lib/redis';
 import { AggregateQueryError } from './plan';
 
+const maxQueryTimeoutMs = 10 * 60 * 1000;
+
 const integer = (key: string, fallback: number, max: number) => {
   const n = Number(process.env[key]);
   return Number.isSafeInteger(n) && n > 0 ? Math.min(n, max) : fallback;
 };
 export function runtimeLimits() {
   return {
-    timeoutMs: integer('AGGREGATE_TIMEOUT_MS', 15000, 30000),
+    timeoutMs: integer('AGGREGATE_TIMEOUT_MS', maxQueryTimeoutMs, maxQueryTimeoutMs),
     estimateTimeoutMs: integer('AGGREGATE_ESTIMATE_TIMEOUT_MS', 2000, 5000),
     maxGroups: integer('AGGREGATE_MAX_GROUPS', 100000, 1000000),
     userConcurrency: integer('AGGREGATE_USER_CONCURRENCY', 2, 8),
@@ -25,9 +27,10 @@ for i,key in ipairs(KEYS) do
   redis.call('ZREMRANGEBYSCORE',key,'-inf',ARGV[1])
   if redis.call('ZCARD',key) >= tonumber(ARGV[3+i]) then return 0 end
 end
+local ttl = tonumber(ARGV[2]) - tonumber(ARGV[1])
 for _,key in ipairs(KEYS) do
   redis.call('ZADD',key,ARGV[2],ARGV[3])
-  redis.call('PEXPIRE',key,60000)
+  redis.call('PEXPIRE',key,math.max(ttl,redis.call('PTTL',key)))
 end
 return 1`;
 
